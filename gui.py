@@ -311,7 +311,10 @@ class App(ctk.CTk):
             result = apply_default_format_hwpx()
         except Exception:
             result = False
-        self.after(0, self._on_set_hwpx_default_done, result)
+        try:
+            self.after(0, self._on_set_hwpx_default_done, result)
+        except (TclError, RuntimeError):
+            pass  # 창이 닫히는 중이면 결과 표시 생략 (mainloop 종료 후 after 호출 불가)
 
     def _on_set_hwpx_default_done(self, result: bool):
         """설정 적용 완료 후 UI 상태를 원복하고 결과를 알립니다."""
@@ -322,7 +325,14 @@ class App(ctk.CTk):
         except TclError:
             return  # 창이 닫히는 중이면 결과 표시 생략
         if result:
-            self._show_error("한글의 기본 저장 형식이\nHWPX로 설정되었습니다.")
+            # 적용 도중 사용자가 한글을 새로 실행했다면, 그 한글이 종료될 때
+            # 이전 설정으로 덮어쓸 수 있으므로 성공 대신 경고로 안내
+            if get_hwp_pids():
+                self._show_error("설정은 적용되었지만, 적용 중에 실행된\n"
+                                 "한글이 있습니다. 그 한글을 닫으면 설정이\n"
+                                 "되돌아갈 수 있으니 종료 후 다시 적용해주세요.")
+            else:
+                self._show_error("한글의 기본 저장 형식이\nHWPX로 설정되었습니다.")
         else:
             self._show_error("기본 확장자 설정에 실패했습니다.\n한글 설치 여부를 확인해주세요.")
 
