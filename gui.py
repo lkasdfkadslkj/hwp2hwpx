@@ -94,6 +94,7 @@ class App(ctk.CTk):
         self.cancel_event = threading.Event()
         self.log_queue: queue.Queue = queue.Queue()
         self.is_converting = False
+        self.is_applying_settings = False   # 기본 확장자(HWPX) 설정 적용 스레드 동작 여부
         self._status_line = None    # 스피너/실패 카운터 블록의 시작 라인 번호 (None이면 비활성)
         self._spinner_frame = 0
         self._fail_count = 0
@@ -299,6 +300,7 @@ class App(ctk.CTk):
 
         # 설정 파일이 없는 PC에서는 한글을 1회 실행-종료하므로 백그라운드 스레드에서 수행
         # (적용 중 변환 시작을 막기 위해 시작 버튼도 함께 비활성화)
+        self.is_applying_settings = True
         self.hwpx_default_button.configure(state="disabled", text="설정 적용 중...")
         self.start_button.configure(state="disabled")
         threading.Thread(target=self._run_set_hwpx_default, daemon=True).start()
@@ -313,6 +315,7 @@ class App(ctk.CTk):
 
     def _on_set_hwpx_default_done(self, result: bool):
         """설정 적용 완료 후 UI 상태를 원복하고 결과를 알립니다."""
+        self.is_applying_settings = False
         try:
             self.hwpx_default_button.configure(state="normal", text="기본 확장자를 hwpx로 설정")
             self.start_button.configure(state="normal")
@@ -606,6 +609,15 @@ class App(ctk.CTk):
                     parent=self):
                 return
             self.cancel_event.set()
+        # 기본 확장자 설정 적용 중에 종료하면 백그라운드 한글 프로세스가 남을 수 있으므로 확인
+        if self.is_applying_settings:
+            if not messagebox.askyesno(
+                    "종료 확인",
+                    "기본 확장자 설정을 적용하는 중입니다.\n"
+                    "지금 종료하면 백그라운드 한글 프로세스가 남을 수 있습니다.\n"
+                    "그래도 지금 종료하시겠습니까?",
+                    parent=self):
+                return
         self.destroy()
 
     # ═════════════════════════════════════════════════════════════════════════

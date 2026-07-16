@@ -129,6 +129,15 @@ def cleanup_spawned_hwp():
     """
     if _state.spawned_pid:
         pid = _state.spawned_pid
+
+        # PID 재사용 방어: 프로세스가 이미 스스로 종료된 뒤라면 같은 PID가 무관한
+        # 프로세스에 재할당됐을 수 있으므로, 현재 Hwp.exe 목록에 없으면 종료를 생략
+        if pid not in get_hwp_pids():
+            logging.debug(f"[안내] 한글 프로세스(PID: {pid})는 이미 종료되어 있습니다.")
+            _state.spawned_pid = None
+            time.sleep(0.5)  # COM 객체 해제 안전 마진
+            return
+
         handle = None
         terminate_failed = False
         try:
