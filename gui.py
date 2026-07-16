@@ -16,7 +16,8 @@ import customtkinter as ctk
 # 핵심 변환 모듈 임포트
 from converter import (
     convert_batch, run_all_drives, get_output_dir,
-    setup_logging, reset_logging, DEFAULT_EXCLUDE_DIRS, register_cleanup_handlers
+    setup_logging, reset_logging, DEFAULT_EXCLUDE_DIRS, register_cleanup_handlers,
+    get_hwp_pids, apply_default_format_hwpx
 )
 
 
@@ -141,11 +142,18 @@ class App(ctk.CTk):
                            command=self._on_mode_change
                            ).grid(row=0, column=2, padx=5, pady=10)
 
+        self.hwpx_default_button = ctk.CTkButton(
+            mode_frame, text="기본 확장자를 hwpx로 설정", width=175, height=28,
+            fg_color="transparent", border_width=1,
+            text_color=("gray10", "gray90"),
+            command=self._set_hwpx_default)
+        self.hwpx_default_button.grid(row=0, column=3, padx=(10, 0), pady=10, sticky="e")
+
         ctk.CTkButton(mode_frame, text="ℹ  실행 전 안내", width=130, height=28,
                       fg_color="transparent", border_width=1,
                       text_color=("gray10", "gray90"),
                       command=self._show_info_popup
-                      ).grid(row=0, column=3, padx=(10, 15), pady=10, sticky="e")
+                      ).grid(row=0, column=4, padx=(10, 15), pady=10)
 
         # ── 경로 선택 프레임 ──
         self.path_frame = ctk.CTkFrame(self)
@@ -275,6 +283,47 @@ class App(ctk.CTk):
                       ).pack(padx=20, pady=(5, 20))
 
     # ═════════════════════════════════════════════════════════════════════════
+    #  기본 저장 형식(HWPX) 설정
+    # ═════════════════════════════════════════════════════════════════════════
+
+    def _set_hwpx_default(self):
+        """한글의 기본 저장 형식을 HWPX로 설정합니다 (변환 작업 중에는 사용 불가)."""
+        if self.is_converting:
+            self._show_error("변환 작업 중에는 설정을 변경할 수 없습니다.\n변환이 끝난 후 다시 시도해주세요.")
+            return
+
+        # 한글 실행 중 설정을 바꾸면 열려 있던 창이 종료될 때 기존 설정으로 덮어쓰므로 차단
+        if get_hwp_pids():
+            self._show_error("한글 프로그램이 실행 중입니다.\n열려 있는 한글을 모두 종료한 후\n다시 시도해주세요.")
+            return
+
+        # 설정 파일이 없는 PC에서는 한글을 1회 실행-종료하므로 백그라운드 스레드에서 수행
+        # (적용 중 변환 시작을 막기 위해 시작 버튼도 함께 비활성화)
+        self.hwpx_default_button.configure(state="disabled", text="설정 적용 중...")
+        self.start_button.configure(state="disabled")
+        threading.Thread(target=self._run_set_hwpx_default, daemon=True).start()
+
+    def _run_set_hwpx_default(self):
+        """백그라운드 스레드에서 기본 저장 형식 설정을 수행합니다."""
+        try:
+            result = apply_default_format_hwpx()
+        except Exception:
+            result = False
+        self.after(0, self._on_set_hwpx_default_done, result)
+
+    def _on_set_hwpx_default_done(self, result: bool):
+        """설정 적용 완료 후 UI 상태를 원복하고 결과를 알립니다."""
+        try:
+            self.hwpx_default_button.configure(state="normal", text="기본 확장자를 hwpx로 설정")
+            self.start_button.configure(state="normal")
+        except TclError:
+            return  # 창이 닫히는 중이면 결과 표시 생략
+        if result:
+            self._show_error("한글의 기본 저장 형식이\nHWPX로 설정되었습니다.")
+        else:
+            self._show_error("기본 확장자 설정에 실패했습니다.\n한글 설치 여부를 확인해주세요.")
+
+    # ═════════════════════════════════════════════════════════════════════════
     #  변환 실행/중지
     # ═════════════════════════════════════════════════════════════════════════
 
@@ -307,6 +356,8 @@ class App(ctk.CTk):
         self.cancel_event = threading.Event()
         self.start_button.configure(text="■  변환 중지",
                                     fg_color="#c0392b", hover_color="#e74c3c")
+        # 변환 중에는 기본 저장 형식 설정 변경 금지 (한글 종료 시 설정이 덮어써짐)
+        self.hwpx_default_button.configure(state="disabled")
         self.log_textbox.configure(state="normal")
         self.log_textbox.delete("1.0", "end")
         self.log_textbox.configure(state="disabled")
@@ -530,6 +581,7 @@ class App(ctk.CTk):
             fg_color=("#3a7ebf", "#1f538d"),
             hover_color=("#325882", "#14375e"),
             state="normal")
+        self.hwpx_default_button.configure(state="normal")
 
         if self.cancel_event.is_set():
             self.progress_label.configure(text="사용자에 의해 중지됨")

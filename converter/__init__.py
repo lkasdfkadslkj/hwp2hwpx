@@ -13,6 +13,9 @@ from .inspection import (
     calculate_file_hash, copy_file_times, read_hwp_attributes,
     is_valid_hwp, should_convert, find_hwp_files,
 )
+from .hwp_settings import (
+    get_hwp_config_files, set_default_format_hwpx, apply_default_format_hwpx,
+)
 from .flow import convert_single_file, process_conversion_flow, convert_batch, run_all_drives
 
 __all__ = [
@@ -22,4 +25,5 @@ __all__ = [
     "read_hwp_attributes", "calculate_file_hash", "copy_file_times", "init_db", "upsert_history_record",
     "get_history_record", "create_hwp_instance", "restart_hwp_instance", "cleanup_spawned_hwp",
     "get_hwp_pids", "DEFAULT_RESTART_INTERVAL", "process_conversion_flow",
+    "get_hwp_config_files", "set_default_format_hwpx", "apply_default_format_hwpx",
 ]

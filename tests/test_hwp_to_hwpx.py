@@ -3,6 +3,7 @@
 실행 방법 (프로젝트 루트에서):
     python -m unittest discover -s tests -v
 """
+import json
 import os
 import shutil
 import sys
@@ -19,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from converter import (
     FileStatus, is_valid_hwp, should_convert, find_hwp_files, write_report,
     init_db, upsert_history_record, calculate_file_hash, copy_file_times,
-    read_hwp_attributes,
+    read_hwp_attributes, set_default_format_hwpx,
 )
 
 OLE2_MAGIC = b'\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1'
@@ -254,6 +255,53 @@ class WriteReportTest(TempDirTestCase):
         report = (self.tmp / "conversion_report.txt").read_text(encoding="utf-8")
         self.assertIn("제외된 임시/백업 파일이 없습니다.", report)
         self.assertIn("변환 실패 또는 오류 파일이 없습니다.", report)
+
+
+class SetDefaultFormatHwpxTest(TempDirTestCase):
+    """한글 설정 파일(Config*.json)의 기본 저장 포맷 HWPX 고정 검증."""
+
+    def _make_config(self, name: str, data: dict) -> Path:
+        path = self.tmp / name
+        path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        return path
+
+    def test_sets_key_and_preserves_other_settings(self):
+        cfg = self._make_config("Config120.json", {"AddOldHwp": 0, "한글옵션": "값"})
+        self.assertTrue(set_default_format_hwpx([str(cfg)]))
+        data = json.loads(cfg.read_text(encoding="utf-8"))
+        self.assertEqual(data["HwpxFormatDefaults"], 1)
+        # 기존 설정은 그대로 유지되어야 한다
+        self.assertEqual(data["AddOldHwp"], 0)
+        self.assertEqual(data["한글옵션"], "값")
+
+    def test_already_set_returns_true_without_rewrite(self):
+        cfg = self._make_config("Config120.json", {"HwpxFormatDefaults": 1})
+        before_mtime = cfg.stat().st_mtime
+        self.assertTrue(set_default_format_hwpx([str(cfg)]))
+        # 이미 설정된 파일은 다시 쓰지 않는다
+        self.assertEqual(cfg.stat().st_mtime, before_mtime)
+
+    def test_overwrites_non_hwpx_value(self):
+        cfg = self._make_config("Config120.json", {"HwpxFormatDefaults": 0})
+        self.assertTrue(set_default_format_hwpx([str(cfg)]))
+        data = json.loads(cfg.read_text(encoding="utf-8"))
+        self.assertEqual(data["HwpxFormatDefaults"], 1)
+
+    def test_invalid_json_returns_false(self):
+        broken = self.tmp / "Config120.json"
+        broken.write_text("{ not valid json", encoding="utf-8")
+        self.assertFalse(set_default_format_hwpx([str(broken)]))
+
+    def test_empty_file_list_returns_false(self):
+        self.assertFalse(set_default_format_hwpx([]))
+
+    def test_one_success_among_broken_files_returns_true(self):
+        broken = self.tmp / "Config110.json"
+        broken.write_text("{ not valid json", encoding="utf-8")
+        good = self._make_config("Config120.json", {})
+        self.assertTrue(set_default_format_hwpx([str(broken), str(good)]))
+        data = json.loads(good.read_text(encoding="utf-8"))
+        self.assertEqual(data["HwpxFormatDefaults"], 1)
 
 
 if __name__ == "__main__":
