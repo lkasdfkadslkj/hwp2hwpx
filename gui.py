@@ -14,9 +14,9 @@ from tkinter import filedialog, messagebox, TclError
 import customtkinter as ctk
 
 # 핵심 변환 모듈 임포트
-from hwp_to_hwpx import (
+from converter import (
     convert_batch, run_all_drives, get_output_dir,
-    setup_logging, DEFAULT_EXCLUDE_DIRS, _state, register_cleanup_handlers
+    setup_logging, reset_logging, DEFAULT_EXCLUDE_DIRS, register_cleanup_handlers
 )
 
 
@@ -364,7 +364,7 @@ class App(ctk.CTk):
         output_dir = get_output_dir()
 
         # 로깅 상태 리셋 → 실행마다 새 큐 핸들러를 부착할 수 있도록 setup_logging 재실행 허용
-        _state.logging_initialized = False
+        reset_logging()
 
         # GUI 큐 핸들러 (INFO 이상 + 필터 적용, 상세 로그는 파일에만 기록)
         queue_handler = _QueueHandler(self.log_queue)

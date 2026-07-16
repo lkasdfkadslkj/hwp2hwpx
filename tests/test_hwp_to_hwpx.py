@@ -16,7 +16,7 @@ import win32file
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from hwp_to_hwpx import (
+from converter import (
     FileStatus, is_valid_hwp, should_convert, find_hwp_files, write_report,
     init_db, upsert_history_record, calculate_file_hash, copy_file_times,
     read_hwp_attributes,
