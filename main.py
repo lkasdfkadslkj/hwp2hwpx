@@ -24,7 +24,7 @@ def _log_fatal_error():
 
 try:
     import gui
-    from hwp_to_hwpx import register_cleanup_handlers
+    from converter import register_cleanup_handlers
 except Exception:
     _log_fatal_error()
     sys.exit(1)
