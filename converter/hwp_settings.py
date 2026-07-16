@@ -46,8 +46,19 @@ def set_default_format_hwpx(config_files: list[str]) -> bool:
 
             data[HWPX_FORMAT_KEY] = HWPX_FORMAT_VALUE
 
-            with open(filepath, 'w', encoding='utf-8') as f:
-                json.dump(data, f, ensure_ascii=False)
+            # 쓰기 도중 실패(디스크 부족·강제 종료)로 한글 설정 전체가 손상되지 않도록
+            # 임시 파일에 완성한 뒤 원자 교체 (실패 시 원본은 그대로 보존됨)
+            tmp_path = filepath + ".tmp"
+            try:
+                with open(tmp_path, 'w', encoding='utf-8') as f:
+                    json.dump(data, f, ensure_ascii=False)
+                os.replace(tmp_path, filepath)
+            except Exception:
+                try:
+                    os.remove(tmp_path)
+                except OSError:
+                    pass
+                raise
             success = True
         except Exception as e:
             logging.warning(f"[경고] 한글 설정 파일 갱신 실패 ({os.path.basename(filepath)}): {e}")

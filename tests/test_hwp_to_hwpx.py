@@ -273,6 +273,8 @@ class SetDefaultFormatHwpxTest(TempDirTestCase):
         # 기존 설정은 그대로 유지되어야 한다
         self.assertEqual(data["AddOldHwp"], 0)
         self.assertEqual(data["한글옵션"], "값")
+        # 원자 교체에 사용한 임시 파일이 남아 있지 않아야 한다
+        self.assertEqual(list(self.tmp.glob("*.tmp")), [])
 
     def test_already_set_returns_true_without_rewrite(self):
         cfg = self._make_config("Config120.json", {"HwpxFormatDefaults": 1})
